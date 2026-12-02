@@ -1,26 +1,26 @@
 #include <C8051F320.h>
 
-// =============== DEFINICIONES ===============
+// =============== DEFINITIONS ===============
 typedef unsigned char u8;
 typedef unsigned int u16;
 
-// =============== CONSTANTES ===============
+// =============== CONSTANTS ===============
 #define NUM_ZONES        8
-#define DEBOUNCE_TIME    50     // 50ms debounce para zonas y conectividad
-#define RST_BTN_HOLD_MS  3000   // 3 segundos para activar reset de IP
+#define DEBOUNCE_TIME    50     // 50 ms debounce for zones and connectivity
+#define RST_BTN_HOLD_MS  3000   // hold 3 s to trigger the IP reset
 
-// =============== VARIABLES GLOBALES ===============
+// =============== GLOBAL VARIABLES ===============
 
-// --- Zonas de alarma (P1) ---
+// --- Alarm zones (P1) ---
 u8 zones_enabled = 0xFF;
 u8 zone_stable_state[8];
 u8 zone_last_raw_state[8];
 u8 zone_debounce_counter[8];
 u8 alarm_active = 0;
 
-// --- Conectividad de sensores (P2) ---
-// Hardware: HIGH(1) = sensor CONECTADO, LOW(0) = sensor DESCONECTADO
-// Estado guardado igual al pin: 1 = conectado, 0 = desconectado
+// --- Sensor connectivity (P2) ---
+// Hardware: HIGH(1) = sensor CONNECTED, LOW(0) = sensor DISCONNECTED
+// Stored state equals the pin: 1 = connected, 0 = disconnected
 u8 zone_connected_state[8];
 u8 zone_conn_last_raw[8];
 u8 zone_conn_debounce[8];
@@ -30,14 +30,14 @@ u8 rx_char;
 u8 rx_index = 0;
 u8 rx_buffer[12];
 
-// --- Temporizacion ---
+// --- Timing ---
 u16 system_time_ms = 0;
 
-// --- Boton reset IP (P0.0, activo LOW) ---
+// --- IP reset button (P0.0, active low) ---
 u16 rst_btn_hold_counter = 0;
 u8  rst_btn_triggered = 0;
 
-// =============== FUNCIONES BASICAS ===============
+// =============== BASIC FUNCTIONS ===============
 
 void UART0_Write(u8 dato) {
     while(!TI0);
@@ -67,40 +67,40 @@ void Send_Number(u8 num) {
     }
 }
 
-// =============== INICIALIZACION ===============
+// =============== INITIALIZATION ===============
 
 void Init_System(void) {
     u8 i;
     u8 initial_zones;
     u8 initial_conn;
 
-    // Configuracion basica
-    PCA0MD &= ~0x40;       // Desactivar WDT
-    OSCICN |= 0x03;        // Reloj 12MHz
+    // Basic configuration
+    PCA0MD &= ~0x40;       // Disable the watchdog
+    OSCICN |= 0x03;        // 12 MHz clock
 
-    // Configuracion de puertos
-    P1MDIN  = 0xFF;        // P1: entradas digitales (zonas alarma)
-    P2MDIN  = 0xFF;        // P2: entradas digitales (conectividad sensores)
-    P0MDIN  = 0xFF;        // P0: entradas digitales (incluye P0.0 = boton reset IP)
-    P0MDOUT = 0x10;        // Solo P0.4 (TX) como push-pull
+    // Port configuration
+    P1MDIN  = 0xFF;        // P1: digital inputs (alarm zones)
+    P2MDIN  = 0xFF;        // P2: digital inputs (sensor connectivity)
+    P0MDIN  = 0xFF;        // P0: digital inputs (P0.0 = IP reset button)
+    P0MDOUT = 0x10;        // Only P0.4 (TX) is push-pull
 
     // Crossbar
-    XBR0 = 0x01;           // Habilitar UART0
-    XBR1 = 0x40;           // Habilitar Crossbar
+    XBR0 = 0x01;           // Enable UART0
+    XBR1 = 0x40;           // Enable the crossbar
 
-    // Configuracion UART (9600 baud @ 12MHz)
+    // UART configuration (9600 baud @ 12 MHz)
     SCON0 = 0x10;
     TMOD &= 0x0F;
-    TMOD |= 0x20;          // Timer1 modo 2 (8-bit auto-reload)
+    TMOD |= 0x20;          // Timer1 mode 2 (8-bit auto-reload)
     CKCON &= ~0x0B;
     CKCON |= 0x01;         // SYSCLK/4
     TH1 = 0x64;
     TR1 = 1;
     TI0 = 1;
 
-    // Leer estado inicial
+    // Read the initial state
     initial_zones = P1;
-    initial_conn  = P2;    // P2 HIGH(1) = sensor CONECTADO, LOW(0) = DESCONECTADO
+    initial_conn  = P2;    // P2 HIGH(1) = sensor CONNECTED, LOW(0) = DISCONNECTED
 
     alarm_active = 0;
     zones_enabled = 0xFF;
@@ -108,15 +108,15 @@ void Init_System(void) {
     rst_btn_triggered = 0;
 
     for(i = 0; i < 8; i++) {
-        // Zonas de alarma
+        // Alarm zones
         zone_stable_state[i]   = (initial_zones >> i) & 0x01;
         zone_last_raw_state[i] = zone_stable_state[i];
         zone_debounce_counter[i] = 0;
 
-        // Conectividad: guardar estado RAW de P2
-        // 1 = desconectado (hardware HIGH), 0 = conectado (hardware LOW)
+        // Connectivity: store the raw P2 state
+        // 1 = connected (hardware HIGH), 0 = disconnected (hardware LOW)
         zone_conn_last_raw[i]   = (initial_conn >> i) & 0x01;
-        zone_connected_state[i] = zone_conn_last_raw[i];  // Sin inversion
+        zone_connected_state[i] = zone_conn_last_raw[i];  // no inversion
         zone_conn_debounce[i]   = 0;
     }
 }
@@ -128,7 +128,7 @@ void Delay_1ms(void) {
     for(j = 0; j < 120; j++);
 }
 
-// =============== DETECCION DE ZONAS (P1) ===============
+// =============== ZONE DETECTION (P1) ===============
 
 void Check_Zones(void) {
     u8 current_raw, zone_current, i;
@@ -150,14 +150,14 @@ void Check_Zones(void) {
                 if(zone_current != zone_stable_state[i]) {
                     zone_stable_state[i] = zone_current;
 
-                    // Evento: Z<zona>:<estado>
+                    // Event: Z<zone>:<state>
                     Send_String("Z");
                     UART0_Write(i + '0');
                     Send_String(":");
                     UART0_Write(zone_current + '0');
                     Send_String("\r\n");
 
-                    // Intrusion: zona habilitada y abierta
+                    // Intrusion: zone enabled and open
                     if(zone_current == 0 && (zones_enabled & (1 << i))) {
                         alarm_active = 1;
                         Send_String("!Z");
@@ -170,10 +170,10 @@ void Check_Zones(void) {
     }
 }
 
-// =============== DETECCION DE CONECTIVIDAD (P2) ===============
-// P2 HIGH(1) = sensor CONECTADO     <- valor enviado: 1
-// P2 LOW(0)  = sensor DESCONECTADO  <- valor enviado: 0
-// Evento: C<zona>:<estado_raw>  (directo: 1=CONECTADO, 0=DESCONECTADO)
+// =============== CONNECTIVITY DETECTION (P2) ===============
+// P2 HIGH(1) = sensor CONNECTED     <- value sent: 1
+// P2 LOW(0)  = sensor DISCONNECTED  <- value sent: 0
+// Event: C<zone>:<raw_state>  (direct: 1=CONNECTED, 0=DISCONNECTED)
 
 void Check_Connections(void) {
     u8 current_raw, raw_bit, i;
@@ -195,7 +195,7 @@ void Check_Connections(void) {
                 if(raw_bit != zone_connected_state[i]) {
                     zone_connected_state[i] = raw_bit;
 
-                    // Envia el estado RAW del pin: 1=CONECTADO, 0=DESCONECTADO
+                    // Send the raw pin state: 1=CONNECTED, 0=DISCONNECTED
                     Send_String("C");
                     UART0_Write(i + '0');
                     Send_String(":");
@@ -207,28 +207,28 @@ void Check_Connections(void) {
     }
 }
 
-// =============== DETECCION BOTON RESET IP (P0.0) ===============
-// Activo LOW (presionar = GND en P0.0)
-// Mantener 3 segundos envia "IP_RST" por UART hacia el XPort/PC
-// El XPort debe tener configurado el IP por defecto al que volver
+// =============== IP RESET BUTTON (P0.0) ===============
+// Active low (pressed = GND on P0.0)
+// Holding it for 3 s sends "IP_RST" over UART to the XPort/PC
+// The XPort must be configured with the default IP to return to
 
 void Check_RST_Button(void) {
-    u8 btn = P0 & 0x01;    // Leer P0.0
+    u8 btn = P0 & 0x01;    // Read P0.0
 
-    if(btn == 0) {         // Boton presionado
+    if(btn == 0) {         // Button pressed
         rst_btn_hold_counter++;
 
         if(rst_btn_hold_counter >= RST_BTN_HOLD_MS && !rst_btn_triggered) {
             rst_btn_triggered = 1;
             Send_String("IP_RST\r\n");
         }
-    } else {               // Boton liberado
+    } else {               // Button released
         rst_btn_hold_counter = 0;
         rst_btn_triggered = 0;
     }
 }
 
-// =============== PROCESAMIENTO DE COMANDOS ===============
+// =============== COMMAND PROCESSING ===============
 
 void Process_Command(u8 *cmd) {
     u8 zone;
@@ -236,8 +236,8 @@ void Process_Command(u8 *cmd) {
     u8 conn_bits;
     u8 i;
 
-    // Comando STATUS: S
-    // Respuesta: S <zonas_decimal> E:<habilitadas_decimal> A:<alarma> K:<conectividad_decimal>
+    // STATUS command: S
+    // Response: S <zones_decimal> E:<enabled_decimal> A:<alarm> K:<connectivity_decimal>
     if(cmd[0] == 'S' && cmd[1] == 0) {
         Send_String("S ");
 
@@ -253,7 +253,7 @@ void Process_Command(u8 *cmd) {
         Send_String(" A:");
         Send_Number(alarm_active);
 
-        // Mascara K: bit=1 sensor CONECTADO, bit=0 sensor DESCONECTADO (estado RAW de P2)
+        // K mask: bit=1 sensor CONNECTED, bit=0 sensor DISCONNECTED (raw P2 state)
         conn_bits = 0;
         for(i = 0; i < 8; i++) {
             conn_bits |= (zone_connected_state[i] << i);
@@ -263,12 +263,12 @@ void Process_Command(u8 *cmd) {
 
         Send_String("\r\n");
     }
-    // Comando RESET: R
+    // RESET command: R
     else if(cmd[0] == 'R' && cmd[1] == 0) {
         alarm_active = 0;
         Send_String("R OK\r\n");
     }
-    // Comando ENABLE: E <n>
+    // ENABLE command: E <n>
     else if(cmd[0] == 'E' && cmd[1] == ' ' && cmd[2] >= '0' && cmd[2] <= '7') {
         zone = cmd[2] - '0';
         zones_enabled |= (1 << zone);
@@ -276,7 +276,7 @@ void Process_Command(u8 *cmd) {
         UART0_Write(zone + '0');
         Send_String("\r\n");
     }
-    // Comando DISABLE: D <n>
+    // DISABLE command: D <n>
     else if(cmd[0] == 'D' && cmd[1] == ' ' && cmd[2] >= '0' && cmd[2] <= '7') {
         zone = cmd[2] - '0';
         zones_enabled &= ~(1 << zone);
@@ -284,7 +284,7 @@ void Process_Command(u8 *cmd) {
         UART0_Write(zone + '0');
         Send_String("\r\n");
     }
-    // Comando HELP: H
+    // HELP command: H
     else if(cmd[0] == 'H' && cmd[1] == 0) {
         Send_String("H S=Status R=Reset E n=Enable D n=Disable\r\n");
     }
@@ -293,7 +293,7 @@ void Process_Command(u8 *cmd) {
     }
 }
 
-// =============== FUNCION PRINCIPAL ===============
+// =============== MAIN ===============
 
 void main(void) {
     Init_System();
@@ -302,16 +302,16 @@ void main(void) {
     Send_String("READY\r\n");
 
     while(1) {
-        // 1. Verificar zonas de alarma (P1)
+        // 1. Check the alarm zones (P1)
         Check_Zones();
 
-        // 2. Verificar conectividad de sensores (P2)
+        // 2. Check sensor connectivity (P2)
         Check_Connections();
 
-        // 3. Verificar boton reset IP (P0.0)
+        // 3. Check the IP reset button (P0.0)
         Check_RST_Button();
 
-        // 4. Procesar comandos UART entrantes
+        // 4. Process incoming UART commands
         if(RI0) {
             RI0 = 0;
             rx_char = SBUF0;
@@ -329,7 +329,7 @@ void main(void) {
             }
         }
 
-        // 5. Delay 1ms (cadencia de muestreo y conteo de boton)
+        // 5. 1 ms delay (sampling period and button hold counter)
         Delay_1ms();
         system_time_ms++;
     }

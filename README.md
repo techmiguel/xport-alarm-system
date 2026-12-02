@@ -1,184 +1,137 @@
-# XPort Alarm System — Sistema de Alarma 8 Zonas
+# XPort Alarm System
 
-[![Firmware](https://img.shields.io/badge/Firmware-C8051F320-blue?logo=c)](#)
-[![PC App](https://img.shields.io/badge/App_PC-Python_3.8+-yellow?logo=python)](#)
-[![Protocol](https://img.shields.io/badge/Protocolo-TCP%2FIP_via_XPort-green)](#)
-[![License](https://img.shields.io/badge/Licencia-MIT-lightgrey)](#licencia)
+[![Firmware](https://img.shields.io/badge/firmware-C8051F320-blue?logo=c)](firmware_80c51f320)
+[![PC app](https://img.shields.io/badge/PC_app-Python_3.8+-yellow?logo=python)](SistemaAlarma8Zonas_PC)
+[![Protocol](https://img.shields.io/badge/protocol-TCP%2FIP_over_XPort-green)](#uart--tcp-protocol)
+[![License](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 
-Sistema embebido de seguridad con **8 zonas de alarma** controladas por un microcontrolador Silicon Labs **C8051F320**, con conectividad Ethernet a través de un módulo **Lantronix XPort**, y una aplicación de administración remota en **Python** con interfaz gráfica.
+Embedded security system with **8 alarm zones** on a Silicon Labs **C8051F320** microcontroller, Ethernet
+connectivity through a **Lantronix XPort** module, and a **Python** desktop application for remote administration.
 
----
+## Features
 
-## Características principales
-
-| Característica | Detalle |
+| Feature | Detail |
 |---|---|
-| Zonas de alarma | 8 zonas independientes vía **P1** |
-| Detección de falla de sensor | 8 líneas de supervisión vía **P2** (corte de cable / desconexión) |
-| Conectividad | Ethernet TCP/IP mediante **Lantronix XPort** (UART→Ethernet) |
-| Reset de IP por hardware | Botón en **P0.0** — mantener 3 s restaura IP por defecto |
-| App PC | Python 3.8+, interfaz gráfica Tkinter, multiplataforma |
-| Múltiples equipos | Identificación de dispositivos por nombre asignado a cada IP |
-| Historial | Registro de eventos exportable a CSV |
-| Seguridad | Autenticación de usuarios con roles (admin/operador) |
+| Alarm zones | 8 independent zones on **P1** |
+| Sensor fault detection | 8 supervision lines on **P2** (cut or disconnected wire) |
+| Connectivity | Ethernet TCP/IP through a **Lantronix XPort** (UART to Ethernet) |
+| Hardware IP reset | Button on **P0.0**; hold for 3 s to restore the default IP |
+| PC app | Python 3.8+, Tkinter GUI, cross-platform (user interface in Spanish) |
+| Multiple devices | Each device identified by a name bound to its IP |
+| History | Event log with filters, exportable to CSV |
+| Access control | User authentication with roles (admin / operator) |
 
----
-
-## Arquitectura del sistema
+## Architecture
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│                     HARDWARE EMBEBIDO                       │
+│                    EMBEDDED HARDWARE                        │
 │                                                             │
-│  P1[0..7] ──► Sensores de alarma (lazo NC)                 │
-│  P2[0..7] ──► Detector de desconexión de sensor            │
-│               (1 = conectado, 0 = falla/cable cortado)      │
-│  P0.0     ──► Botón reset IP (activo LOW, hold 3s)         │
-│  P0.4/P0.5 ─► UART0 ──► XPort ──► Ethernet TCP/IP         │
+│  P1[0..7]  ──► alarm sensors (normally closed loop)         │
+│  P2[0..7]  ──► sensor disconnection detectors               │
+│                (1 = connected, 0 = fault / cut wire)        │
+│  P0.0      ──► IP reset button (active low, hold 3 s)       │
+│  P0.4/P0.5 ──► UART0 ──► XPort ──► Ethernet TCP/IP          │
 │                                                             │
-│                [C8051F320 @ 12 MHz]                         │
+│                 [C8051F320 @ 12 MHz]                        │
 └─────────────────────┬───────────────────────────────────────┘
-                      │ TCP/IP  Puerto 10001
+                      │ TCP/IP, port 10001
                       ▼
 ┌─────────────────────────────────────────────────────────────┐
-│               APLICACIÓN PC (Python + Tkinter)              │
+│                PC APPLICATION (Python + Tkinter)            │
 │                                                             │
-│  • Monitor en tiempo real de 8 zonas                        │
-│  • Estado: Normal / Alarma / Sensor desconectado            │
-│  • Habilitar / deshabilitar zonas individualmente           │
-│  • Gestión de nombres por IP de dispositivo                 │
-│  • Historial de eventos con filtros y exportación CSV       │
-│  • Autenticación multi-usuario (admin / operador)           │
-│  • Reconexión automática                                     │
+│  • Real-time monitoring of the 8 zones                      │
+│  • State: normal / alarm / sensor disconnected              │
+│  • Enable or disable each zone                              │
+│  • Device names per IP                                      │
+│  • Event history with filters and CSV export                │
+│  • Multi-user authentication (admin / operator)             │
+│  • Automatic reconnection                                   │
 └─────────────────────────────────────────────────────────────┘
 ```
 
----
+## UART / TCP protocol
 
-## Protocolo de comunicación UART / TCP
+The firmware sends plain-text messages terminated by `\r\n`; the PC application parses them in real time.
 
-El firmware envía mensajes de texto plano terminados en `\r\n`. La aplicación PC los parsea en tiempo real.
+### Unsolicited messages (firmware → PC)
 
-### Mensajes espontáneos (firmware → PC)
-
-| Mensaje | Significado |
+| Message | Meaning |
 |---|---|
-| `Z<n>:<s>` | Cambio de estado zona `n` (0–7): `s=1` normal, `s=0` abierta |
-| `!Z<n>` | Alarma activada en zona `n` |
-| `C<n>:<s>` | Estado de conectividad zona `n`: `s=1` conectado, `s=0` desconectado |
-| `IP_RST` | Botón de reset IP presionado 3 segundos |
+| `Z<n>:<s>` | Zone `n` (0–7) changed state: `s=1` normal, `s=0` open |
+| `!Z<n>` | Alarm triggered in zone `n` |
+| `C<n>:<s>` | Zone `n` sensor connectivity: `s=1` connected, `s=0` disconnected |
+| `IP_RST` | IP reset button held for 3 seconds |
 
-### Comandos (PC → firmware)
+### Commands (PC → firmware)
 
-| Comando | Respuesta | Descripción |
+| Command | Response | Description |
 |---|---|---|
-| `S` | `S <zonas> E:<hab> A:<alarma> K:<conex>` | Estado completo del sistema |
-| `R` | `R OK` | Reset de alarma activa |
-| `E <n>` | `E Z<n>` | Habilitar zona `n` |
-| `D <n>` | `D Z<n>` | Deshabilitar zona `n` |
-| `H` | `H S=Status R=Reset...` | Ayuda |
+| `S` | `S <zones> E:<enabled> A:<alarm> K:<connected>` | Full system status |
+| `R` | `R OK` | Reset the active alarm |
+| `E <n>` | `E Z<n>` | Enable zone `n` |
+| `D <n>` | `D Z<n>` | Disable zone `n` |
+| `H` | `H S=Status R=Reset...` | Help |
 
-> Todos los valores en la respuesta de `S` son decimales.  
-> `K` es la máscara de conectividad: bit `i` = 1 → sensor zona `i` conectado.
+> All values in the `S` response are decimal. `K` is the connectivity mask: bit `i` = 1 → zone `i` sensor connected.
 
----
-
-## Estructura del repositorio
+## Repository layout
 
 ```
 xport-alarm-system/
 ├── firmware_80c51f320/
-│   ├── main.c                      # Firmware principal (C, Keil C51)
-│   ├── firmware_alarma.c           # Módulo auxiliar de firmware
-│   ├── Alarma_XPort_8051F320.wsp   # Workspace Keil uVision
-│   └── Alarma_XPort_8051F320.hex   # Binario compilado (flasheable)
-│
+│   ├── main.c                      # firmware (C, Keil C51)
+│   ├── Alarma_XPort_8051F320.wsp   # Keil uVision workspace
+│   └── Alarma_XPort_8051F320.hex   # compiled image, ready to flash
 ├── SistemaAlarma8Zonas_PC/
-│   ├── alarm_system.py             # Aplicación PC (fuente principal)
-│   ├── requirements.txt            # Dependencias Python
-│   ├── build_exe.bat               # Script para compilar a .exe (PyInstaller)
-│   └── alarm_icon.ico              # Ícono de la aplicación
-│
+│   ├── alarm_system.py             # PC application
+│   ├── requirements.txt            # Python dependencies
+│   ├── build_exe.bat               # builds a Windows .exe with PyInstaller
+│   └── alarm_icon.ico              # application icon
 └── README.md
 ```
 
----
+## Hardware requirements
 
-## Requisitos de hardware
+- Silicon Labs **C8051F320** microcontroller
+- **Lantronix XPort** Ethernet module (TCP server on port 10001)
+- 8 alarm sensors (normally closed loop) on **P1.0 – P1.7**
+- 8 disconnection detector circuits on **P2.0 – P2.7**: logic `1` = sensor connected, logic `0` = sensor
+  disconnected or wire cut
+- IP reset push button on **P0.0** (to GND, internal pull-up)
 
-- Microcontrolador **Silicon Labs C8051F320**
-- Módulo Ethernet **Lantronix XPort** (configurado en puerto 10001, modo TCP server)
-- 8 sensores de alarma (lazo normalmente cerrado) conectados a **P1.0 – P1.7**
-- 8 circuitos detectores de desconexión conectados a **P2.0 – P2.7**
-  - Salida `1` lógico → sensor conectado
-  - Salida `0` lógico → sensor desconectado / cable cortado
-- Pulsador de reset IP en **P0.0** (conectado a GND, con pull-up interno)
+## PC application
 
----
-
-## Instalación — Aplicación PC
-
-### Requisitos
-
-- Python 3.8 o superior
-- Conexión de red al dispositivo XPort
-
-### Pasos
+Requires Python 3.8+ and a network route to the XPort.
 
 ```bash
-# Clonar el repositorio
 git clone https://github.com/techmiguel/xport-alarm-system.git
 cd xport-alarm-system/SistemaAlarma8Zonas_PC
-
-# Instalar dependencias
 pip install -r requirements.txt
-
-# Ejecutar
 python alarm_system.py
 ```
 
-### Compilar a ejecutable Windows (.exe)
+Windows executable: run `build_exe.bat`; the output is `dist/SistemaAlarma.exe`.
 
-```bash
-cd SistemaAlarma8Zonas_PC
-build_exe.bat
-# El ejecutable queda en dist/SistemaAlarma.exe
-```
+On first run the application creates the administrator account `admin` / `admin123`.
+**Change this password after the first login.**
 
-### Credenciales por defecto
+## Firmware
 
-Al ejecutar por primera vez se crea el usuario administrador:
+1. Open `firmware_80c51f320/Alarma_XPort_8051F320.wsp` in **Keil uVision** (C8051F320 support).
+2. Build the project.
+3. Flash `Alarma_XPort_8051F320.hex` with the Silicon Labs programmer.
 
-| Usuario | Contraseña |
-|---|---|
-| `admin` | `admin123` |
+## XPort configuration
 
-> **Cambiar la contraseña después del primer inicio de sesión.**
+- **Mode:** TCP server
+- **Local port:** `10001`
+- **Serial:** `9600` baud, `8N1`
+- **IP:** static address on the local network
 
----
+The hardware reset (button on P0.0) sends `IP_RST` to the PC application; reconnect manually using the device's
+default IP.
 
-## Instalación — Firmware
+## License
 
-1. Abrir `firmware_80c51f320/Alarma_XPort_8051F320.wsp` con **Keil uVision** (soporte C8051F320)
-2. Compilar el proyecto (`Build`)
-3. Flashear `Alarma_XPort_8051F320.hex` al microcontrolador mediante el programador Silicon Labs
-
----
-
-## Configuración del XPort
-
-El módulo XPort debe configurarse con:
-
-- **Modo**: TCP Server
-- **Puerto local**: `10001`
-- **Baud rate**: `9600`
-- **Formato**: `8N1`
-- **IP**: asignar IP fija dentro de la red local
-
-El reset por hardware (botón P0.0) envía la señal `IP_RST` a la aplicación PC. La reconexión se debe hacer manualmente ingresando la IP por defecto configurada en el equipo.
-
----
-
-## Licencia
-
-Este proyecto está licenciado bajo la **MIT License**.
+[MIT](LICENSE).
