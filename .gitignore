@@ -24,9 +24,6 @@ config/alarm_history.csv
 config/alarm_state.json
 logs/
 
-# Archivos temporales de Claude Code
-.claude/
-
 # Windows
 Thumbs.db
 desktop.ini
