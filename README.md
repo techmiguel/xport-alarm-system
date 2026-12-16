@@ -1,6 +1,6 @@
 # XPort Alarm System
 
-[![Firmware](https://img.shields.io/badge/firmware-C8051F320-blue?logo=c)](firmware_80c51f320)
+[![Firmware](https://img.shields.io/badge/firmware-C8051F320-blue?logo=c)](firmware_c8051f320)
 [![PC app](https://img.shields.io/badge/PC_app-Python_3.8+-yellow?logo=python)](SistemaAlarma8Zonas_PC)
 [![Protocol](https://img.shields.io/badge/protocol-TCP%2FIP_over_XPort-green)](#uart--tcp-protocol)
 [![License](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
@@ -79,7 +79,7 @@ The firmware sends plain-text messages terminated by `\r\n`; the PC application 
 
 ```
 xport-alarm-system/
-├── firmware_80c51f320/
+├── firmware_c8051f320/
 │   ├── main.c                      # firmware (C, Keil C51)
 │   ├── Alarma_XPort_8051F320.wsp   # Keil uVision workspace
 │   └── Alarma_XPort_8051F320.hex   # compiled image, ready to flash
@@ -118,7 +118,7 @@ On first run the application creates the administrator account `admin` / `admin1
 
 ## Firmware
 
-1. Open `firmware_80c51f320/Alarma_XPort_8051F320.wsp` in **Keil uVision** (C8051F320 support).
+1. Open `firmware_c8051f320/Alarma_XPort_8051F320.wsp` in **Keil uVision** (C8051F320 support).
 2. Build the project.
 3. Flash `Alarma_XPort_8051F320.hex` with the Silicon Labs programmer.
 
