@@ -80,7 +80,9 @@ The firmware sends plain-text messages terminated by `\r\n`; the PC application 
 ```
 xport-alarm-system/
 ├── firmware_c8051f320/
-│   ├── main.c                      # firmware (C, Keil C51)
+│   ├── main.c                      # firmware (C, Keil C51 or SDCC)
+│   ├── c8051f320_sdcc.h            # register definitions for SDCC
+│   ├── Makefile                    # SDCC build
 │   ├── Alarma_XPort_8051F320.wsp   # Keil uVision workspace
 │   └── Alarma_XPort_8051F320.hex   # compiled image, ready to flash
 ├── SistemaAlarma8Zonas_PC/
@@ -121,6 +123,17 @@ On first run the application creates the administrator account `admin` / `admin1
 1. Open `firmware_c8051f320/Alarma_XPort_8051F320.wsp` in **Keil uVision** (C8051F320 support).
 2. Build the project.
 3. Flash `Alarma_XPort_8051F320.hex` with the Silicon Labs programmer.
+
+### Open-source build (SDCC)
+
+```
+cd firmware_c8051f320
+make            # writes build/main.hex
+```
+
+CI builds it on every push and fails on compiler warnings. Code size: 1638 bytes with SDCC 4.5.0, against 1433 bytes in the Keil `.hex`.
+
+The SDCC image has not been run on hardware yet. `Delay_1ms()` is a busy loop, so its timing depends on the compiler: the 50 ms debounce and the 3 s IP-reset hold are not yet measured for the SDCC build. Flash the Keil `.hex` for real installations.
 
 ## XPort configuration
 
