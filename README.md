@@ -4,6 +4,7 @@
 [![PC app](https://img.shields.io/badge/PC_app-Python_3.8+-yellow?logo=python)](SistemaAlarma8Zonas_PC)
 [![Protocol](https://img.shields.io/badge/protocol-TCP%2FIP_over_XPort-green)](#uart--tcp-protocol)
 [![License](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
+[![Tests](https://github.com/techmiguel/xport-alarm-system/actions/workflows/tests.yml/badge.svg)](https://github.com/techmiguel/xport-alarm-system/actions/workflows/tests.yml)
 
 Embedded security system with **8 alarm zones** on a Silicon Labs **C8051F320** microcontroller, Ethernet
 connectivity through a **Lantronix XPort** module, and a **Python** desktop application for remote administration.
@@ -90,6 +91,8 @@ xport-alarm-system/
 │   ├── requirements.txt            # Python dependencies
 │   ├── build_exe.bat               # builds a Windows .exe with PyInstaller
 │   └── alarm_icon.ico              # application icon
+├── tools/device_sim.py              # alarm unit simulator (TCP 10001)
+├── tests/                          # pytest suite for the PC application
 └── README.md
 ```
 
@@ -117,6 +120,28 @@ Windows executable: run `build_exe.bat`; the output is `dist/SistemaAlarma.exe`.
 
 On first run the application creates the administrator account `admin` / `admin123`.
 **Change this password after the first login.**
+
+### Running without hardware
+
+`tools/device_sim.py` speaks the same protocol as the firmware on TCP port 10001, so the application can be tried on one PC:
+
+```bash
+python tools/device_sim.py          # then connect the app to 127.0.0.1
+> open 3                            # zone 3 loop opens: Z3:0 and !Z3
+> cut 5                             # zone 5 wiring cut: C5:0
+> iprst                             # IP-reset button held for 3 s
+```
+
+![PC application connected to the simulator: zones 3 and 6 open, zone 5 sensor wiring cut](docs/img/app-simulator.jpg)
+
+### Tests
+
+```bash
+pip install cryptography pytest
+pytest tests
+```
+
+The suite covers protocol parsing, users and roles, the event history and CSV file, and the TCP link to the simulator (including automatic reconnection). CI runs it on Linux and Windows.
 
 ## Firmware
 
