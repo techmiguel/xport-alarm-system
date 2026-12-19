@@ -23,7 +23,6 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install cryptography
-      - run: dpkg -L sdcc-ucsim | grep bin/; (ucsim_51 -h || s51 -h) 2>&1 | head -60 || true
       - name: End to end (firmware in s51 + PC protocol layer)
         run: python tools/e2e_sim.py
         timeout-minutes: 5

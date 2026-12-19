@@ -32,7 +32,7 @@ class Simulator:
     def __init__(self):
         # generic 8051 at the firmware's 12 MHz, UART on a TCP port, running at once
         self.proc = subprocess.Popen(
-            [S51, "-t", "8051", "-X", "12M", "-k", str(PORT), "-g", str(IHX)],
+            [S51, "-t", "51", "-X", "12M", "-S", f"port={PORT}", "-g", str(IHX)],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         self.log = []
         threading.Thread(target=self._drain, daemon=True).start()
@@ -43,6 +43,8 @@ class Simulator:
 
     def set_port(self, sfr, value):
         # The firmware never writes P0..P2, so the latch value is what its reads see
+        if self.proc.poll() is not None:
+            raise RuntimeError(f"s51 exited with code {self.proc.returncode}")
         self.proc.stdin.write(f"set memory sfr 0x{sfr:02x} 0x{value:02x}\n")
         self.proc.stdin.flush()
 
@@ -105,6 +107,7 @@ def main():
         dev.disconnect()
     finally:
         sim.stop()
+        print("--- s51 console (last lines) ---", *sim.log[-25:], sep="\n")
 
     print("Received from the firmware:", " | ".join(lines))
     print(f"\n{'Check':45} {'Expected':28} Result")
