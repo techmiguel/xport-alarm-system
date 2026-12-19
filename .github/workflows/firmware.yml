@@ -8,14 +8,22 @@ jobs:
   sdcc:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y sdcc
+      - uses: actions/checkout@v5
+      - run: sudo apt-get update && sudo apt-get install -y sdcc sdcc-ucsim
       - run: sdcc --version
       - run: make -C firmware_c8051f320 2>&1 | tee build.log
         shell: bash   # pipefail: a failed build fails the step
       - name: Fail on compiler warnings
         run: "! grep -i 'warning' build.log"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: firmware-sdcc
           path: firmware_c8051f320/build/main.hex
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install cryptography
+      - run: s51 -h 2>&1 | head -40 || true
+      - name: End to end (firmware in s51 + PC protocol layer)
+        run: python tools/e2e_sim.py
+        timeout-minutes: 5
