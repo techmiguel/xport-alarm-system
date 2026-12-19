@@ -331,11 +331,7 @@ class AlarmStateManager:
     def save_alarm_history(self):
         """Guarda el historial de alarmas en CSV"""
         try:
-            # Asegurarse de que tenemos datos para guardar
-            if not self.alarm_history:
-                print("No hay historial para guardar")
-                return
-                
+            # Con la lista vacía se escribe solo la cabecera, así "Borrar historial" persiste
             with open(self.history_file, 'w', newline='', encoding='utf-8') as csvfile:
                 fieldnames = ['timestamp', 'event_type', 'zone', 'state', 'enabled', 
                             'user', 'ip', 'zones_state', 'description']
@@ -826,6 +822,9 @@ class AlarmDevice:
         while self.connected and not self.stop_reconnect.is_set():
             try:
                 data = self.socket.recv(1024)
+                if not data:
+                    # recv vacío = el equipo cerró la conexión; sin esto el hilo gira sin reconectar
+                    raise ConnectionError("Conexión cerrada por el dispositivo")
                 if data:
                     buffer += data.decode('utf-8', errors='ignore')
                     
