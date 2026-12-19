@@ -9,6 +9,7 @@ Needs s51 (Debian/Ubuntu package sdcc-ucsim) and the cryptography package.
 """
 import os
 import queue
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -19,6 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 IHX = ROOT / "firmware_c8051f320" / "build" / "main.ihx"
 PORT = 10001
+S51 = shutil.which("s51") or shutil.which("ucsim_51") or "s51"  # Debian names it ucsim_51
 P0, P1, P2 = 0x80, 0x90, 0xA0   # SFR addresses, same on any 8051
 
 sys.path.insert(0, str(ROOT / "SistemaAlarma8Zonas_PC"))
@@ -30,7 +32,7 @@ class Simulator:
     def __init__(self):
         # generic 8051 at the firmware's 12 MHz, UART on a TCP port, running at once
         self.proc = subprocess.Popen(
-            ["s51", "-t", "8051", "-X", "12M", "-k", str(PORT), "-g", str(IHX)],
+            [S51, "-t", "8051", "-X", "12M", "-k", str(PORT), "-g", str(IHX)],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         self.log = []
         threading.Thread(target=self._drain, daemon=True).start()

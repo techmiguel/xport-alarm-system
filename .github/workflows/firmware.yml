@@ -15,7 +15,7 @@ jobs:
         shell: bash   # pipefail: a failed build fails the step
       - name: Fail on compiler warnings
         run: "! grep -i 'warning' build.log"
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v6
         with:
           name: firmware-sdcc
           path: firmware_c8051f320/build/main.hex
@@ -23,7 +23,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install cryptography
-      - run: s51 -h 2>&1 | head -40 || true
+      - run: dpkg -L sdcc-ucsim | grep bin/; (ucsim_51 -h || s51 -h) 2>&1 | head -60 || true
       - name: End to end (firmware in s51 + PC protocol layer)
         run: python tools/e2e_sim.py
         timeout-minutes: 5
