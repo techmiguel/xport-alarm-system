@@ -135,6 +135,23 @@ CI builds it on every push and fails on compiler warnings. Code size: 1638 bytes
 
 The SDCC image has not been run on hardware yet. `Delay_1ms()` is a busy loop, so its timing depends on the compiler: the 50 ms debounce and the 3 s IP-reset hold are not yet measured for the SDCC build. Flash the Keil `.hex` for real installations.
 
+### End-to-end test without hardware
+
+```bash
+sudo apt install sdcc sdcc-ucsim
+make -C firmware_c8051f320
+python tools/e2e_sim.py
+```
+
+`tools/e2e_sim.py` runs the SDCC image in the uCsim 8051 simulator with its UART on TCP 10001, connects the PC application's protocol layer (`AlarmDevice`) to it, and drives P0/P1/P2 from the simulator console. It checks the zone sync on connect, `S`, `Z3:0` and `!Z3` on an open loop, `C5:0` on a cut wire, `D`, `R`, the status after those events and `IP_RST` after the 3 s button hold. CI runs it after every build.
+
+What the simulator does not reproduce (it models a generic 8051, not the C8051F320):
+
+- oscillator, crossbar, watchdog and `CKCON`: Timer 1 runs at SYSCLK/12, so the simulated baud rate differs (irrelevant over TCP);
+- the inputs are set through the port latches, not real pins, and debounce times are simulator time;
+- the boot banner is sent before the application connects, so it is not checked;
+- the XPort itself (TCP stands in for it) and the electrical side of the loops.
+
 ## XPort configuration
 
 - **Mode:** TCP server
