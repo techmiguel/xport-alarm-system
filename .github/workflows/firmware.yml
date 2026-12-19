@@ -1,0 +1,21 @@
+name: firmware
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  sdcc:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y sdcc
+      - run: sdcc --version
+      - run: make -C firmware_c8051f320 2>&1 | tee build.log
+        shell: bash   # pipefail: a failed build fails the step
+      - name: Fail on compiler warnings
+        run: "! grep -i 'warning' build.log"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware-sdcc
+          path: firmware_c8051f320/build/main.hex

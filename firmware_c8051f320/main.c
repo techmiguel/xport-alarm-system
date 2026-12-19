@@ -1,4 +1,8 @@
+#ifdef __SDCC
+#include "c8051f320_sdcc.h"
+#else
 #include <C8051F320.h>
+#endif
 
 // =============== DEFINITIONS ===============
 typedef unsigned char u8;
