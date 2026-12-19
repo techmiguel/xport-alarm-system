@@ -64,6 +64,10 @@ ALARM_STATE_FILE = os.path.join(CONFIG_DIR, "alarm_state.json")
 ZONE_NAMES_FILE = os.path.join(CONFIG_DIR, "zone_names.json")
 DEVICE_NAMES_FILE = os.path.join(CONFIG_DIR, "device_names.json")
 
+DEFAULT_ADMIN_USER = "admin"
+DEFAULT_ADMIN_PASSWORD = "admin123"  # solo para el primer inicio: se obliga a cambiarla
+MIN_PASSWORD_LENGTH = 8
+
 # Intentar importar cryptography (opcional)
 try:
     from cryptography.fernet import Fernet
@@ -417,7 +421,8 @@ class AlarmStateManager:
             "AUTO_RECONNECT": "Reconexión",
             "ZONE_NAME_CHANGE": "Nombre",
             "SENSOR_CONN": "ConexSensor",
-            "IP_RESET": "RstIP"
+            "IP_RESET": "RstIP",
+            "PASSWORD_CHANGE": "Contraseña"
         }
         
         simple_type = simple_event_types.get(event_type, event_type)
@@ -552,12 +557,7 @@ class SecurityManager:
         
         # Hash de la contraseña con salt
         salt = os.urandom(32)
-        key = hashlib.pbkdf2_hmac(
-            'sha256',
-            password.encode('utf-8'),
-            salt,
-            100000
-        )
+        key = self._hash(password, salt)
         
         users[username] = {
             'salt': salt.hex(),
@@ -583,12 +583,7 @@ class SecurityManager:
         stored_key = bytes.fromhex(user_data['key'])
         
         # Verificar contraseña
-        key = hashlib.pbkdf2_hmac(
-            'sha256',
-            password.encode('utf-8'),
-            salt,
-            100000
-        )
+        key = self._hash(password, salt)
         
         if key == stored_key:
             # Actualizar último login
@@ -602,6 +597,37 @@ class SecurityManager:
         
         self.logger.warning(f"Intento fallido de login: {username}")
         return False, "Contraseña incorrecta"
+    
+    @staticmethod
+    def _hash(password, salt):
+        return hashlib.pbkdf2_hmac('sha256', password.encode('utf-8'), salt, 100000)
+    
+    def has_default_password(self, username):
+        """True si el usuario sigue con la contraseña de fábrica"""
+        user_data = self._load_users().get(username)
+        if not user_data:
+            return False
+        return self._hash(DEFAULT_ADMIN_PASSWORD, bytes.fromhex(user_data['salt'])).hex() == user_data['key']
+    
+    def change_password(self, username, new_password):
+        """Cambia la contraseña de un usuario (con salt nuevo)"""
+        if len(new_password) < MIN_PASSWORD_LENGTH:
+            return False, f"La contraseña debe tener al menos {MIN_PASSWORD_LENGTH} caracteres"
+        if new_password == DEFAULT_ADMIN_PASSWORD:
+            return False, "La nueva contraseña no puede ser la de fábrica"
+        users = self._load_users()
+        if username not in users:
+            return False, "Usuario no encontrado"
+        salt = os.urandom(32)
+        users[username]['salt'] = salt.hex()
+        users[username]['key'] = self._hash(new_password, salt).hex()
+        self._save_users(users)
+        self.logger.info(f"Contraseña cambiada: {username}")
+        return True, "Contraseña cambiada"
+    
+    def allowed_roles(self):
+        """Roles que puede asignar quien registra: solo un admin crea admins"""
+        return ["operator", "admin"] if self.is_admin() else ["operator"]
     
     def is_admin(self):
         """Verifica si el usuario actual es administrador"""
@@ -1245,6 +1271,90 @@ class LoginWindow:
         self.root.mainloop()
 
 # ============================================================================
+# CAMBIO OBLIGATORIO DE LA CONTRASEÑA DE FÁBRICA
+# ============================================================================
+
+def change_default_password(security_mgr, alarm_state_mgr, new_password, confirm):
+    """Valida y aplica el cambio; lo deja en el historial. Devuelve (ok, mensaje)"""
+    if new_password != confirm:
+        return False, "Las contraseñas no coinciden"
+    user = security_mgr.current_user
+    ok, message = security_mgr.change_password(user, new_password)
+    if ok:
+        alarm_state_mgr.add_alarm_event(
+            event_type="PASSWORD_CHANGE",
+            description=f"Usuario {user} cambió la contraseña de fábrica"
+        )
+    return ok, message
+
+class ChangePasswordWindow:
+    """Se muestra tras el login si el usuario sigue con la contraseña de fábrica"""
+    
+    def __init__(self, security_mgr, alarm_state_mgr):
+        self.security_mgr = security_mgr
+        self.alarm_state_mgr = alarm_state_mgr
+        self.changed = False
+        self.root = tk.Tk()
+        self.root.title("Sistema de Alarma - Cambiar contraseña")
+        self.root.configure(bg=COLORS['background'])
+        center_window(self.root, 420, 300)
+        self.root.resizable(False, False)
+        
+        tk.Label(
+            self.root,
+            text="CAMBIE LA CONTRASEÑA DE FÁBRICA",
+            font=('Arial', 13, 'bold'),
+            bg=COLORS['background'],
+            fg=COLORS['text']
+        ).pack(pady=(20, 5))
+        tk.Label(
+            self.root,
+            text=f"Usuario {security_mgr.current_user}: mínimo {MIN_PASSWORD_LENGTH} caracteres.",
+            font=('Arial', 9),
+            bg=COLORS['background'],
+            fg=COLORS['disabled']
+        ).pack()
+        
+        form_frame = tk.Frame(self.root, bg=COLORS['panel'], padx=20, pady=20)
+        form_frame.pack(pady=10)
+        self.entries = {}
+        for row, (key, label) in enumerate([('new', "Nueva contraseña:"), ('confirm', "Confirmar:")]):
+            tk.Label(form_frame, text=label, font=('Arial', 10),
+                     bg=COLORS['panel'], fg=COLORS['text']).grid(row=row, column=0, sticky='w', pady=5)
+            entry = tk.Entry(form_frame, width=22, font=('Arial', 10), show='*')
+            entry.grid(row=row, column=1, pady=5, padx=(10, 0))
+            self.entries[key] = entry
+        self.entries['new'].focus()
+        
+        tk.Button(
+            self.root,
+            text="GUARDAR",
+            command=self.save,
+            bg=COLORS['normal'],
+            fg='white',
+            font=('Arial', 10, 'bold'),
+            padx=20,
+            pady=5
+        ).pack(pady=10)
+        self.root.bind('<Return>', lambda e: self.save())
+    
+    def save(self):
+        ok, message = change_default_password(
+            self.security_mgr, self.alarm_state_mgr,
+            self.entries['new'].get(), self.entries['confirm'].get()
+        )
+        if ok:
+            self.changed = True
+            self.root.destroy()
+        else:
+            messagebox.showerror("Error", message)
+    
+    def run(self):
+        """Devuelve True solo si la contraseña se cambió (cerrar la ventana sale de la aplicación)"""
+        self.root.mainloop()
+        return self.changed
+
+# ============================================================================
 # INTERFAZ GRÁFICA - VENTANA DE REGISTRO
 # ============================================================================
 
@@ -1320,7 +1430,7 @@ class RegisterWindow:
         role_combo = ttk.Combobox(
             form_frame,
             textvariable=self.role_var,
-            values=["operator", "admin"],
+            values=self.security_mgr.allowed_roles(),
             state="readonly",
             width=22,
             font=('Arial', 10)
@@ -1360,6 +1470,8 @@ class RegisterWindow:
         password = self.entries['password'].get()
         confirm = self.entries['confirm'].get()
         role = self.role_var.get()
+        if role not in self.security_mgr.allowed_roles():
+            role = "operator"
         
         # Validaciones
         if not username or not password:
@@ -1374,8 +1486,8 @@ class RegisterWindow:
             messagebox.showerror("Error", "Las contraseñas no coinciden")
             return
         
-        if len(password) < 6:
-            messagebox.showerror("Error", "Contraseña debe tener al menos 6 caracteres")
+        if len(password) < MIN_PASSWORD_LENGTH:
+            messagebox.showerror("Error", f"Contraseña debe tener al menos {MIN_PASSWORD_LENGTH} caracteres")
             return
         
         # Registrar usuario
@@ -2308,8 +2420,7 @@ class MainWindow:
         # Reiniciar aplicación
         security_mgr = SecurityManager()
         alarm_state_mgr = AlarmStateManager(security_mgr)
-        login = LoginWindow(security_mgr, alarm_state_mgr)
-        login.run()
+        run_session(security_mgr, alarm_state_mgr)
     
     def on_closing(self):
         """Maneja el cierre de la ventana"""
@@ -2346,17 +2457,25 @@ def main():
     users = security_mgr._load_users()
     if not users:
         print("\nNo hay usuarios registrados. Creando usuario administrador por defecto...")
-        success, message = security_mgr.register_user("admin", "admin123", "admin")
+        success, message = security_mgr.register_user(DEFAULT_ADMIN_USER, DEFAULT_ADMIN_PASSWORD, "admin")
         if success:
-            print(f"Usuario creado: admin / admin123")
-            print("NOTA: Cambie la contraseña después del primer login.")
+            print(f"Usuario creado: {DEFAULT_ADMIN_USER} / {DEFAULT_ADMIN_PASSWORD}")
+            print("NOTA: se pedirá cambiar la contraseña en el primer inicio de sesión.")
         else:
             print(f"Error al crear usuario: {message}")
             sys.exit(1)
     
-    # Iniciar interfaz de login
+    run_session(security_mgr, alarm_state_mgr)
+
+def run_session(security_mgr, alarm_state_mgr):
+    """Login -> cambio obligatorio de contraseña de fábrica -> ventana principal"""
     login = LoginWindow(security_mgr, alarm_state_mgr)
     login.run()
+    
+    # Con la contraseña de fábrica no se muestra nada más hasta cambiarla
+    if security_mgr.current_user and security_mgr.has_default_password(security_mgr.current_user):
+        if not ChangePasswordWindow(security_mgr, alarm_state_mgr).run():
+            return
     
     # Si el login fue exitoso, iniciar ventana principal
     if security_mgr.current_user:

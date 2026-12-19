@@ -117,7 +117,8 @@ python alarm_system.py
 Windows executable: run `build_exe.bat`; the output is `dist/SistemaAlarma.exe`.
 
 On first run the application creates the administrator account `admin` / `admin123`.
-**Change this password after the first login.**
+The first login with that password opens a mandatory change (8 characters minimum) before anything else is shown; the change is recorded in the event history.
+Accounts created from the login screen are operators; only a signed-in administrator can create another administrator.
 
 ### Running without hardware
 
