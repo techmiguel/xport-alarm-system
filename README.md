@@ -151,6 +151,7 @@ What the simulator does not reproduce (it models a generic 8051, not the C8051F3
 - the inputs are set through the port latches, not real pins, and debounce times are simulator time;
 - the boot banner is sent before the application connects, so it is not checked;
 - the XPort itself (TCP stands in for it) and the electrical side of the loops.
+- uCsim sends one line of its own terminal text when the link opens; the application ignores it.
 
 ## XPort configuration
 

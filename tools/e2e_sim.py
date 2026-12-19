@@ -32,7 +32,7 @@ class Simulator:
     def __init__(self):
         # generic 8051 at the firmware's 12 MHz, UART on a TCP port, running at once
         self.proc = subprocess.Popen(
-            [S51, "-t", "51", "-X", "12M", "-S", f"port={PORT},raw", "-g", str(IHX)],
+            [S51, "-t", "51", "-X", "12M", "-S", f"port={PORT}", "-g", str(IHX)],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         self.log = []
         threading.Thread(target=self._drain, daemon=True).start()
