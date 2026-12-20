@@ -11,7 +11,9 @@ connectivity through a **Lantronix XPort** module, and a **Python** desktop appl
 
 ## Context
 
-Commissioned by **CETA S.A.** in May 2025: an 8-zone alarm panel with wiring supervision, reachable over Ethernet, and a desktop application for the operators who monitor it. Miguel Ángel González Muñoz ([@techmiguel](https://github.com/techmiguel)) was the lead developer. This repository holds the firmware (v3.0) and the PC application as delivered; the open-source build, the device simulator and the tests were added afterwards so the code can be built and checked without the original tools or hardware.
+Commissioned by **CETA S.A.** in May 2025: an 8-zone alarm panel with wiring supervision, reachable over Ethernet, and a desktop application for the operators who monitor it. Miguel Angel González Muñoz ([@techmiguel](https://github.com/techmiguel)) was the lead developer. This repository holds the firmware (v3.0) and the PC application as delivered; the open-source build, the device simulator and the tests were added afterwards so the code can be built and checked without the original tools or hardware.
+
+**Status: complete.** The panel was delivered in 2025 and the project is closed; no new hardware revision is planned.
 
 ## Features
 
